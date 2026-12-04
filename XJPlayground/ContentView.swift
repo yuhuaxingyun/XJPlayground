@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedFilter: GameFilter = .all
     @State private var rulesGame: GameDefinition?
+    @State private var activeActionGame: GameDefinition?
     @State private var showingSettings = false
 
     private var favoriteIDs: Set<String> {
@@ -77,20 +78,25 @@ struct ContentView: View {
             .navigationTitle("口袋游乐场")
             .toolbar { Button("设置", systemImage: "gearshape") { showingSettings = true } }
             .sheet(isPresented: $showingSettings) { SettingsView() }
+            .fullScreenCover(item: $activeActionGame) { game in
+                game.destination()
+                    .environment(\.actionGameExit) { activeActionGame = nil }
+            }
             .sheet(item: $rulesGame) { game in
                 NavigationStack {
-                    VStack(alignment: .leading, spacing: 18) {
-                        Image(systemName: game.symbol)
-                            .font(.system(size: 48)).foregroundStyle(game.tint)
-                        Text(game.title).font(.largeTitle.bold())
-                        Text(game.rules).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            Image(systemName: game.symbol)
+                                .font(.system(size: 48)).foregroundStyle(game.tint)
+                            Text(game.title).font(.largeTitle.bold())
+                            Text(game.rules).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(28)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(28)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .toolbar { Button("完成") { rulesGame = nil } }
                 }
-                .presentationDetents([.medium])
+                .presentationDetents([.medium, .large])
             }
         }
     }
@@ -155,39 +161,25 @@ struct ContentView: View {
 
     private func gameCard(_ game: GameDefinition) -> some View {
         HStack(spacing: 8) {
-            NavigationLink {
-                game.destination()
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("玩法", systemImage: "questionmark.circle") {
-                                NotificationCenter.default.post(name: .pauseActionGames, object: nil)
-                                rulesGame = game
+            if ["meteor-dodge", "lane-strike", "sky-runner", "star-survivor"].contains(game.id) {
+                Button { activeActionGame = game } label: { gameCardLabel(game) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("开始\(game.title)，\(game.subtitle)")
+            } else {
+                NavigationLink {
+                    game.destination()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("玩法", systemImage: "questionmark.circle") {
+                                    NotificationCenter.default.post(name: .pauseActionGames, object: nil)
+                                    rulesGame = game
+                                }
                             }
                         }
-                    }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: game.symbol)
-                        .font(.system(size: 25, weight: .semibold))
-                        .foregroundStyle(game.tint)
-                        .frame(width: 52, height: 52)
-                        .background(game.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text(game.title).font(.headline).foregroundStyle(.primary)
-                            Text(game.category).font(.caption2.bold()).foregroundStyle(game.tint)
-                        }
-                        Text(game.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .contentShape(Rectangle())
+                } label: { gameCardLabel(game) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("开始\(game.title)，\(game.subtitle)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("开始\(game.title)，\(game.subtitle)")
 
             Button { toggleFavorite(game.id) } label: {
                 Image(systemName: favoriteIDs.contains(game.id) ? "star.fill" : "star")
@@ -199,6 +191,28 @@ struct ContentView: View {
         }
         .padding(14)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private func gameCardLabel(_ game: GameDefinition) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: game.symbol)
+                .font(.system(size: 25, weight: .semibold))
+                .foregroundStyle(game.tint)
+                .frame(width: 52, height: 52)
+                .background(game.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(game.title).font(.headline).foregroundStyle(.primary)
+                    Text(game.category).font(.caption2.bold()).foregroundStyle(game.tint)
+                }
+                Text(game.subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
     }
 
     private var emptyState: some View {

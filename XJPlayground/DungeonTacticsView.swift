@@ -139,7 +139,7 @@ struct DungeonTacticsView: View {
     @State private var game = DungeonState.load()
 
     var body: some View {
-        GameLayout(boardFirstOnCompact: true) { width in
+        GameLayout(theme: .dungeon, boardFirstOnCompact: true) { width in
             VStack(spacing: 12) {
                 HStack {
                     Text("第 \(game.floorIndex + 1) / \(DungeonFloor.all.count) 层").font(.headline)
@@ -163,8 +163,6 @@ struct DungeonTacticsView: View {
                     Spacer()
                     Text("胜利 \(wins) 次")
                 }.font(.subheadline)
-                Text("点击相邻格移动或攻击，也可以用方向键。每次行动后敌人都会行动。过关恢复 3 点生命，状态和武器保留。")
-                    .font(.subheadline).foregroundStyle(.secondary)
                 directionControls
                 if game.phase != .playing {
                     Text(game.phase == .won ? "地牢通关！" : "挑战失败")

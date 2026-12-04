@@ -55,7 +55,7 @@ struct RobotProgramView: View {
     private var level: RobotLevel { RobotLevel.all[levelIndex] }
 
     var body: some View {
-        GameLayout(boardFirstOnCompact: true) { width in
+        GameLayout(theme: .robot, boardFirstOnCompact: true) { width in
             VStack(spacing: 12) {
                 HStack {
                     Text("第 \(levelIndex + 1) / \(RobotLevel.all.count) 关").font(.headline)
@@ -75,10 +75,7 @@ struct RobotProgramView: View {
                 Text("编程机器人").font(.largeTitle.bold())
                 Text(message).foregroundStyle(.secondary)
                 Text("程序 \(commands.count) / 12 步").font(.headline)
-                if commands.isEmpty {
-                    Text("从下面选择指令。跳跃会越过前方一格，落在第二格。")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                } else {
+                if !commands.isEmpty {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
                         ForEach(Array(commands.enumerated()), id: \.offset) { index, command in
                             Label("\(index + 1). \(command.rawValue)", systemImage: command.symbol)
@@ -102,7 +99,7 @@ struct RobotProgramView: View {
                     Button("重置关卡") { reset() }
                 }
                 .font(.subheadline)
-                Text("已通关 \(cleared) 关 · 转向不移动 · 撞墙会停止程序")
+                Text("已通关 \(cleared) 关")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

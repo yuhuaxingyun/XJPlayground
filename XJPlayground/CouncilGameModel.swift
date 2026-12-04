@@ -268,62 +268,78 @@ struct CouncilGame: Codable {
     mutating func aiStep() {
         guard phase != .finished, turnSeat != 0, players[turnSeat].isAlive else { return }
         if phase == .discarding {
-            if let card = players[turnSeat].hand.last { discard(card.id) }
+            if let card = players[turnSeat].hand.min(by: { aiKeepValue($0.kind) < aiKeepValue($1.kind) }) {
+                discard(card.id)
+            }
             return
         }
         guard phase == .playing else { return }
-        let hand = players[turnSeat].hand
-        let sorted = hand.sorted { aiCardScore($0.kind) > aiCardScore($1.kind) }
-        for card in sorted {
-            guard let target = aiTarget(for: card) else { continue }
-            play(card.id, target: target)
-            return
+        let seat = turnSeat
+        let current = aiPositionValue(for: seat)
+        var best: (card: CouncilCard, target: CouncilTarget, gain: Double)?
+        for card in players[seat].hand {
+            for target in legalTargets(for: card) {
+                var trial = self
+                trial.play(card.id, target: target)
+                let gain = trial.aiPositionValue(for: seat) - current + aiTempoValue(for: card.kind)
+                if gain > (best?.gain ?? 0.25) {
+                    best = (card, target, gain)
+                }
+            }
         }
-        endPlay()
+        if let best { play(best.card.id, target: best.target) }
+        else { endPlay() }
     }
 
-    private func aiCardScore(_ kind: CouncilCardKind) -> Int {
+    private func aiKeepValue(_ kind: CouncilCardKind) -> Int {
         switch kind {
-        case .banner: 90
-        case .decree: 85
-        case .outpost, .fortress: 80
-        case .trade: 75
-        case .sabotage: 70
-        case .medicine: players[turnSeat].hp <= 7 ? 68 : 15
-        case .strike, .barrage: 65
-        case .research: 55
-        case .surge: 50
-        case .patrol: 45
-        case .disrupt: 40
-        case .parry: 0
+        case .banner, .decree, .fortress: 9
+        case .outpost, .trade, .sabotage: 8
+        case .strike, .barrage: 7
+        case .medicine: players[turnSeat].hp <= 6 ? 10 : 3
+        case .parry: players[turnSeat].hp <= 5 ? 8 : 4
+        case .research, .surge: 5
+        case .patrol, .disrupt: 4
         }
     }
 
-    private func aiTarget(for card: CouncilCard) -> CouncilTarget? {
-        let options = legalTargets(for: card)
-        guard !options.isEmpty else { return nil }
-        if card.kind.needsDistrict {
-            let district = (0..<3).max { left, right in
-                districtNeed(left, for: turnSeat) < districtNeed(right, for: turnSeat)
-            } ?? 0
-            return .district(district)
+    private func aiTempoValue(for kind: CouncilCardKind) -> Double {
+        switch kind {
+        case .surge:
+            return players[turnSeat].hand.contains { $0.kind.cost > players[turnSeat].energy && $0.kind != .surge } ? 4 : 0
+        case .research:
+            return players[turnSeat].hand.count <= 4 ? 3 : 0
+        case .patrol:
+            return players[turnSeat].shield >= 5 ? -5 : 0
+        default:
+            return 0
         }
-        if card.kind.needsOpponent {
-            let rivals = players.indices.filter { $0 != turnSeat && players[$0].isAlive }
-            guard let rival = rivals.max(by: { players[$0].prestige < players[$1].prestige }) else { return nil }
-            if card.kind == .trade && players[rival].prestige == 0 { return nil }
-            return .opponent(rival)
-        }
-        if card.kind == .patrol && players[turnSeat].shield >= 6 { return nil }
-        if card.kind == .research && players[turnSeat].hand.count >= 8 { return nil }
-        return options.first
     }
 
-    private func districtNeed(_ district: Int, for seat: Int) -> Int {
-        let own = control[district][seat]
-        let leader = players.indices.filter { $0 != seat && players[$0].isAlive }
-            .map { control[district][$0] }.max() ?? 0
-        return leader - own + (own == 0 ? 2 : 0)
+    private func aiPositionValue(for seat: Int) -> Double {
+        if phase == .finished { return winnerSeat == seat ? 10_000 : -10_000 }
+        let own = players[seat]
+        let rivals = players.indices.filter { $0 != seat && players[$0].isAlive }
+        let leadingRival = rivals.map { players[$0].prestige }.max() ?? 0
+        var value = Double(own.prestige * 14 - leadingRival * 12)
+        value += Double(own.hp) * 2.0 + Double(min(own.hp, 6)) * 2.0
+        value += Double(own.shield) * (0.8 + Double(max(0, 7 - own.hp)) * 0.25)
+        value += Double(own.energy) * 1.5 + Double(own.hand.count) * 0.7
+        value -= Double(rivals.reduce(0) { $0 + players[$1].hp }) * 1.4
+        value += Double(rivals.reduce(0) { $0 + players[$1].fatigue }) * 2.5
+        if leadingRival >= Self.prestigeGoal - 2 { value -= 45 }
+        for district in 0..<3 {
+            let ownControl = control[district][seat]
+            let rivalControl = rivals.map { control[district][$0] }.max() ?? 0
+            if ownControl > rivalControl {
+                value += 17 + Double(min(ownControl - rivalControl, 4)) * 1.5
+            } else if ownControl > 0 && ownControl == rivalControl {
+                value += 3
+            } else {
+                value -= Double(min(rivalControl - ownControl, 6)) * 2.5
+            }
+        }
+        return value
     }
 
     private mutating func damage(_ amount: Int, to target: Int, source: Int) {

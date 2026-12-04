@@ -17,7 +17,7 @@ struct CardBattleView: View {
 
     var body: some View {
         ZStack {
-            CardBattleStyle.background.ignoresSafeArea()
+            GameWorldBackdrop(theme: .battle)
             GeometryReader { geometry in
                 if game.phase == .combat && AdaptiveLayout.usesSideBySideLayout(availableSize: geometry.size) {
                     HStack(alignment: .top, spacing: 16) {
@@ -114,7 +114,8 @@ struct CardBattleView: View {
 
     private var mapContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("选择路线", "三幕十五处地点。不同路线带来不同风险与奖励。")
+            heading("选择路线", "")
+            mapScene
             HStack(spacing: 5) {
                 ForEach(0..<5, id: \.self) { step in
                     Capsule().fill(step <= game.room ? CardBattleStyle.gold : .white.opacity(0.2)).frame(height: 7)
@@ -125,6 +126,55 @@ struct CardBattleView: View {
             }
             if !game.relics.isEmpty { heading("已获得遗物", game.relics.map(\.rawValue).joined(separator: " · ")) }
         }
+    }
+
+    private var mapScene: some View {
+        GeometryReader { geometry in
+            let heights: [CGFloat] = [0.68, 0.4, 0.73, 0.48, 0.3]
+            ZStack {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(LinearGradient(colors: [Color(red: 0.12, green: 0.19, blue: 0.28),
+                                                  Color(red: 0.24, green: 0.18, blue: 0.18)],
+                                         startPoint: .top, endPoint: .bottom))
+                Canvas { context, size in
+                    var ridge = Path()
+                    ridge.move(to: CGPoint(x: 0, y: size.height * 0.78))
+                    ridge.addLine(to: CGPoint(x: size.width * 0.17, y: size.height * 0.59))
+                    ridge.addLine(to: CGPoint(x: size.width * 0.35, y: size.height * 0.83))
+                    ridge.addLine(to: CGPoint(x: size.width * 0.57, y: size.height * 0.52))
+                    ridge.addLine(to: CGPoint(x: size.width * 0.78, y: size.height * 0.77))
+                    ridge.addLine(to: CGPoint(x: size.width, y: size.height * 0.46))
+                    ridge.addLine(to: CGPoint(x: size.width, y: size.height))
+                    ridge.addLine(to: CGPoint(x: 0, y: size.height))
+                    context.fill(ridge, with: .color(.black.opacity(0.32)))
+                    var route = Path()
+                    for step in 0..<5 {
+                        let point = CGPoint(x: size.width * (CGFloat(step) + 0.5) / 5,
+                                            y: size.height * heights[step])
+                        if step == 0 { route.move(to: point) } else { route.addLine(to: point) }
+                    }
+                    context.stroke(route, with: .color(CardBattleStyle.gold.opacity(0.7)),
+                                   style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [5, 5]))
+                }
+                ForEach(0..<5, id: \.self) { step in
+                    Image(systemName: ["flame.fill", "bolt.shield.fill", "tent.fill", "questionmark.diamond.fill", "crown.fill"][step])
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(step <= game.room ? .black : CardBattleStyle.paper)
+                        .frame(width: 42, height: 42)
+                        .background(step <= game.room ? CardBattleStyle.gold : CardBattleStyle.panel, in: Circle())
+                        .overlay(Circle().strokeBorder(CardBattleStyle.gold.opacity(0.8), lineWidth: 2))
+                        .position(x: geometry.size.width * (CGFloat(step) + 0.5) / 5,
+                                  y: geometry.size.height * heights[step])
+                }
+                Text("第 \(game.act) 幕 · 路线图")
+                    .font(.caption.bold())
+                    .foregroundStyle(CardBattleStyle.paper)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(14)
+            }
+        }
+        .frame(height: 170)
+        .accessibilityLabel("本幕五处地点，当前第 \(game.room + 1) 处")
     }
 
     private var combatContent: some View {
@@ -187,7 +237,15 @@ struct CardBattleView: View {
             selectedCard = nil
         } label: {
             VStack(spacing: 8) {
-                Image(systemName: "flame.fill").font(.system(size: 38)).foregroundStyle(.orange)
+                ZStack {
+                    Circle().fill(.orange.opacity(0.18)).frame(width: 70, height: 70)
+                    Circle().strokeBorder(CardBattleStyle.gold.opacity(0.55), lineWidth: 1)
+                        .frame(width: 60, height: 60)
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 36))
+                        .foregroundStyle(.orange.gradient)
+                        .shadow(color: .orange.opacity(0.75), radius: 10)
+                }
                 Text(enemy.name).font(.headline)
                 ProgressView(value: Double(max(0, enemy.hp)), total: Double(enemy.maxHP)).tint(.red)
                 Text("生命 \(max(0, enemy.hp))/\(enemy.maxHP) · 格挡 \(enemy.block)").font(.caption)
@@ -196,7 +254,7 @@ struct CardBattleView: View {
                     .font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(CardBattleStyle.paper)
-            .frame(width: 180, height: 165)
+            .frame(width: 180, height: 190)
             .padding(12)
             .background(CardBattleStyle.panel, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selectable ? CardBattleStyle.gold : .white.opacity(0.15), lineWidth: selectable ? 2 : 1))
@@ -214,25 +272,51 @@ struct CardBattleView: View {
             if card.kind.needsTarget { selectedCard = chosen ? nil : card.id }
             else { change { $0.play(card.id, target: nil) }; selectedCard = nil }
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(card.kind == .gamble ? "X" : "\(card.kind.cost)").font(.title2.bold()).foregroundStyle(.orange)
-                    Spacer()
-                    Image(systemName: card.kind.symbol).font(.title3)
-                }
-                Spacer()
-                Text(card.kind.rawValue + (card.upgraded ? "+" : "")).font(.headline)
-                Text(card.kind.detail(upgraded: card.upgraded)).font(.caption).frame(height: 40, alignment: .topLeading)
-            }
-            .foregroundStyle(.black.opacity(0.86))
-            .padding(12)
-            .frame(width: 135, height: 166)
-            .background(CardBattleStyle.paper, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(chosen ? CardBattleStyle.gold : .clear, lineWidth: 3))
+            battleCardFace(card, chosen: chosen)
             .opacity(affordable ? 1 : 0.5)
-            .offset(y: chosen ? -4 : 0)
+            .offset(y: chosen ? -7 : 0)
         }
         .buttonStyle(.plain)
+    }
+
+    private func battleCardFace(_ card: BattleCard, chosen: Bool) -> some View {
+        let accent: Color = card.kind.isRare ? .purple : card.kind.isAttack ? .orange : .teal
+        return VStack(spacing: 5) {
+            HStack {
+                Text(card.kind == .gamble ? "X" : "\(card.kind.cost)")
+                    .font(.system(size: 17, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 31, height: 31)
+                    .background(accent.gradient, in: Circle())
+                Spacer()
+                if card.upgraded { Image(systemName: "star.fill").foregroundStyle(CardBattleStyle.gold) }
+            }
+            ZStack {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(LinearGradient(colors: [accent.opacity(0.72), Color(red: 0.14, green: 0.17, blue: 0.25)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().strokeBorder(.white.opacity(0.36), lineWidth: 1).frame(width: 55, height: 55)
+                Image(systemName: card.kind.symbol)
+                    .font(.system(size: 36))
+                    .foregroundStyle(.white)
+                    .shadow(color: accent, radius: 9)
+            }
+            .frame(height: 71)
+            Text(card.kind.rawValue + (card.upgraded ? "+" : ""))
+                .font(.system(size: 15, weight: .bold, design: .serif))
+                .lineLimit(1)
+            Rectangle().fill(accent.opacity(0.65)).frame(height: 1)
+            Text(card.kind.detail(upgraded: card.upgraded))
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .foregroundStyle(.black.opacity(0.85))
+        .padding(9)
+        .frame(width: 145, height: 207)
+        .background(CardBattleStyle.paper, in: RoundedRectangle(cornerRadius: 13))
+        .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(chosen ? CardBattleStyle.gold : accent.opacity(0.65), lineWidth: chosen ? 3 : 1.5))
+        .shadow(color: chosen ? CardBattleStyle.gold.opacity(0.55) : .black.opacity(0.3), radius: chosen ? 10 : 5, y: 4)
     }
 
     private var rewardContent: some View {
@@ -339,7 +423,9 @@ struct CardBattleView: View {
     private func heading(_ title: String, _ subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.title2.bold()).foregroundStyle(CardBattleStyle.paper)
-            Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.68))
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.68))
+            }
         }
     }
     private func option(_ title: String, detail: String, symbol: String, action: @escaping () -> Void) -> some View {

@@ -21,14 +21,12 @@ struct SnakeGameView: View {
     }
 
     var body: some View {
-        GameLayout(boardFirstOnCompact: true) { width in
+        GameLayout(theme: .snake, boardFirstOnCompact: true) { width in
             arena(width: width)
         } details: {
             VStack(alignment: .leading, spacing: 16) {
                 Text("贪吃蛇")
                     .font(.system(size: 32, weight: .black, design: .rounded))
-                Text(game.mode.description)
-                    .font(.subheadline).foregroundStyle(.secondary)
 
                 HStack(spacing: 10) {
                     GameStat(title: "分数", value: "\(game.score)")
@@ -69,8 +67,6 @@ struct SnakeGameView: View {
                         .buttonStyle(.bordered)
                 }
 
-                Text("在棋盘上滑动，或使用方向键转向。不能直接掉头；吃到食物加分并逐渐加速。")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("贪吃蛇")

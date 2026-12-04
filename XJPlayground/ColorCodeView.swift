@@ -51,11 +51,10 @@ struct ColorCodeView: View {
     }
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .code) { width in
             attemptBoard(width)
         } details: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("四个不同颜色，顺序也重要").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "剩余机会", value: "\(8 - attempts.count)")
                     GameStat(title: "累计破解", value: "\(totalWins)")
@@ -70,13 +69,11 @@ struct ColorCodeView: View {
                         }
                     }
                 } else {
-                    Text("先选择颜色，再点下方的密码槽。")
-                        .font(.subheadline).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         ForEach(PegColor.allCases, id: \.self) { color in
                             Button { selectedColor = color; GameFeedback.tap() } label: {
-                                peg(color, size: 36)
-                                    .padding(3)
+                                peg(color, size: 38)
+                                    .padding(4)
                                     .overlay(Circle().stroke(selectedColor == color ? Color.primary : .clear, lineWidth: 2))
                             }
                             .buttonStyle(.plain)

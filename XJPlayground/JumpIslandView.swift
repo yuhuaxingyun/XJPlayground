@@ -57,11 +57,10 @@ struct JumpIslandView: View {
     }
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .island) { width in
             board(width)
         } details: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("跳过一格，走过的岛会塌陷").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "关卡", value: "\(levelIndex + 1) / \(JumpLevel.all.count)")
                     GameStat(title: "跳跃", value: "\(history.count)")
@@ -77,9 +76,6 @@ struct JumpIslandView: View {
                 } else if legalMoves.isEmpty {
                     Label("没有可跳的格子了，试试撤销或重玩。", systemImage: "exclamationmark.triangle")
                         .font(.subheadline).foregroundStyle(.orange)
-                } else {
-                    Text("点击高亮格子，按横两格纵一格或横一格纵两格跳跃。收齐星星后出口才会开启。")
-                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 HStack {
                     Button("撤销一步", systemImage: "arrow.uturn.backward") { undo() }

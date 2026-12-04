@@ -74,11 +74,10 @@ struct MergeGameView: View {
     @State private var showingReset = false
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .merge) { width in
             board(width)
         } details: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("滑动并合并相同数字").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "本局分数", value: "\(game.score)")
                     GameStat(title: "最高分", value: "\(bestScore)")
@@ -97,8 +96,6 @@ struct MergeGameView: View {
                         .buttonStyle(.bordered)
                         .disabled(previous == nil)
                 }
-                Text("在棋盘上滑动。相同数字合并，目标是 2048。")
-                    .font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("数字合成")
@@ -124,6 +121,8 @@ struct MergeGameView: View {
                             .foregroundStyle(value <= 4 ? Color.primary : .white)
                             .frame(width: cellSize, height: cellSize)
                             .background(tileColor(value), in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(value == 0 ? 0.08 : 0.35), lineWidth: 1))
+                            .shadow(color: value == 0 ? .clear : tileColor(value).opacity(0.45), radius: 7, y: 3)
                             .accessibilityLabel(value == 0 ? "空格" : "\(value)")
                     }
                 }

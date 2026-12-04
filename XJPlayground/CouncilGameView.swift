@@ -56,13 +56,7 @@ struct CouncilGameView: View {
                 }
             }
         }
-        .background {
-            LinearGradient(colors: [Color(red: 0.07, green: 0.13, blue: 0.21),
-                                    Color(red: 0.15, green: 0.12, blue: 0.24),
-                                    Color(red: 0.06, green: 0.10, blue: 0.16)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }
+        .background { GameWorldBackdrop(theme: .council) }
         .environment(\.colorScheme, .dark)
         .navigationTitle("星域议会")
         .navigationBarTitleDisplayMode(.inline)
@@ -95,8 +89,6 @@ struct CouncilGameView: View {
     private var heroSelection: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("选择你的领航员").font(.title2.bold())
-            Text("四方争夺三处区域。每轮独占区域获得声望，先达到 20 声望获胜；第 12 轮结束时按声望决胜。")
-                .font(.subheadline).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) {
                 ForEach(CouncilHero.allCases) { hero in
                     Button {
@@ -118,7 +110,6 @@ struct CouncilGameView: View {
                     .accessibilityLabel("选择\(hero.rawValue)，\(hero.skill)")
                 }
             }
-            Text("独立设计的单机策略卡牌游戏，进度自动保存。").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -189,7 +180,10 @@ struct CouncilGameView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: ["cloud.fill", "leaf.fill", "flame.fill"][district])
-                    .font(.title3).frame(width: 24)
+                    .font(.title3)
+                    .foregroundStyle([Color.cyan, .green, .orange][district])
+                    .frame(width: 36, height: 36)
+                    .background([Color.cyan, .green, .orange][district].opacity(0.18), in: Circle())
                 VStack(alignment: .leading, spacing: 5) {
                     Text(CouncilGame.districtNames[district]).font(.subheadline.bold())
                     HStack(spacing: 7) {
@@ -202,6 +196,19 @@ struct CouncilGameView: View {
                                 .background(colors[seat].opacity(strengths[seat] == maximum && maximum > 0 ? 0.3 : 0.08), in: Capsule())
                         }
                     }
+                    GeometryReader { geometry in
+                        let total = max(1, strengths.reduce(0, +))
+                        HStack(spacing: 2) {
+                            ForEach(0..<4, id: \.self) { seat in
+                                Rectangle()
+                                    .fill(colors[seat].gradient)
+                                    .frame(width: max(0, (geometry.size.width - 6) * CGFloat(strengths[seat]) / CGFloat(total)))
+                            }
+                        }
+                        .background(.white.opacity(0.08), in: Capsule())
+                        .clipShape(Capsule())
+                    }
+                    .frame(height: 8)
                 }
                 Spacer()
                 if targetable { Image(systemName: "plus.circle.fill").foregroundStyle(.cyan) }
@@ -221,25 +228,48 @@ struct CouncilGameView: View {
                 Text(game.phase == .discarding ? "弃牌至 7 张" : "你的手牌")
                     .font(.headline)
                 Spacer()
+                Text("牌库 \(game.drawPile.count)  ·  弃牌 \(game.discardPile.count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
                 if game.isHumanTurn {
                     Text("本回合 \(game.actionsThisTurn) / 8 次行动")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let human = game.human {
+                    Text("能量 \(human.energy)  ·  手牌 \(human.hand.count)")
+                        .font(.caption.bold().monospacedDigit())
+                        .foregroundStyle(.cyan)
                 }
             }
             if game.isHumanTurn, let card = selectedCard {
                 Text("已选「\(card.kind.rawValue)」：点击高亮目标使用。")
                     .font(.caption).foregroundStyle(.cyan)
+            } else if game.phase == .discarding {
+                Text("点击要弃掉的卡牌。")
+                    .font(.caption).foregroundStyle(.orange)
             } else if game.turnSeat != 0 {
                 Text("\(game.players[game.turnSeat].hero.rawValue)正在思考…")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    ForEach(game.human?.hand ?? []) { card in cardTile(card) }
+            if game.human?.hand.isEmpty == true {
+                Text("手牌已用尽")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 100)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .bottom, spacing: 12) {
+                        ForEach(game.human?.hand ?? []) { card in cardTile(card) }
+                    }
+                    .padding(.horizontal, 3)
+                    .padding(.top, 18)
+                    .padding(.bottom, 12)
                 }
-                .padding(.vertical, 4)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
             if game.isHumanTurn {
                 Button("结束回合") { commit { $0.endPlay() } }
                     .buttonStyle(.borderedProminent)
@@ -266,22 +296,9 @@ struct CouncilGameView: View {
                 }
             }
         } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: card.kind.symbol).font(.title3)
-                    Spacer()
-                    Text("⚡︎\(card.kind.cost)").font(.caption.bold())
-                }
-                Text(card.kind.rawValue).font(.subheadline.bold()).lineLimit(1)
-                Text(card.kind.detail).font(.caption2).foregroundStyle(.secondary)
-                    .frame(height: 43, alignment: .topLeading)
-            }
-            .frame(width: 118, height: 112, alignment: .topLeading)
-            .padding(11)
-            .background(selected ? Color.cyan.opacity(0.3) : Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? .cyan : .white.opacity(0.12), lineWidth: selected ? 2 : 1))
-            .opacity(legal || game.phase == .discarding ? 1 : 0.5)
-            .offset(y: selected && !reduceMotion ? -5 : 0)
+            CouncilCardFace(kind: card.kind, selected: selected,
+                            dimmed: !legal && game.phase != .discarding)
+                .offset(y: selected && !reduceMotion ? -9 : 0)
         }
         .buttonStyle(.plain)
         .disabled(!legal && game.phase != .discarding)
@@ -351,5 +368,119 @@ struct CouncilGameView: View {
             }
             aiTask = nil
         }
+    }
+}
+
+private struct CouncilCardFace: View {
+    let kind: CouncilCardKind
+    let selected: Bool
+    let dimmed: Bool
+
+    private var accent: Color {
+        switch kind {
+        case .outpost, .banner, .decree, .fortress: .cyan
+        case .patrol, .medicine, .parry: .mint
+        case .strike, .barrage: .orange
+        case .sabotage, .trade, .research, .surge, .disrupt: .purple
+        }
+    }
+
+    private var category: String {
+        switch kind {
+        case .outpost, .banner, .decree, .fortress: "区域"
+        case .patrol, .medicine, .parry: "防护"
+        case .strike, .barrage: "攻击"
+        case .sabotage, .trade, .research, .surge, .disrupt: "谋略"
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                Text("\(kind.cost)")
+                    .font(.system(size: 19, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(accent.gradient, in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1))
+                    .accessibilityHidden(true)
+                Spacer()
+                Text(category)
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .tracking(2)
+                    .foregroundStyle(accent)
+                    .padding(.top, 7)
+            }
+            .padding(.horizontal, 9)
+            .padding(.top, 9)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(LinearGradient(colors: [accent.opacity(0.45),
+                                                  Color(red: 0.08, green: 0.12, blue: 0.24),
+                                                  accent.opacity(0.22)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().strokeBorder(accent.opacity(0.42), lineWidth: 1)
+                    .frame(width: 73, height: 73)
+                Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1)
+                    .frame(width: 53, height: 53)
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 41, weight: .medium))
+                    .foregroundStyle(.white)
+                    .shadow(color: accent, radius: 12)
+                Image(systemName: "sparkle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .offset(x: 44, y: -29)
+                Image(systemName: "sparkle")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .offset(x: -44, y: 28)
+            }
+            .frame(height: 91)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.7), lineWidth: 1))
+            .padding(.horizontal, 8)
+            .padding(.top, 5)
+
+            Text(kind.rawValue)
+                .font(.system(size: 16, weight: .bold, design: .serif))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+
+            Rectangle()
+                .fill(accent.opacity(0.65))
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+
+            Text(kind.detail)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.84))
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.horizontal, 11)
+                .padding(.bottom, 9)
+        }
+        .frame(width: 148, height: 226)
+        .background {
+            RoundedRectangle(cornerRadius: 15)
+                .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.20, blue: 0.30),
+                                              Color(red: 0.06, green: 0.09, blue: 0.17)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(selected ? Color.white : accent.opacity(0.8), lineWidth: selected ? 3 : 1.5)
+                .padding(3)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 15)
+                .strokeBorder(accent.opacity(selected ? 0.95 : 0.45), lineWidth: selected ? 2 : 1)
+        }
+        .shadow(color: selected ? accent.opacity(0.75) : .black.opacity(0.45), radius: selected ? 15 : 7, y: 5)
+        .opacity(dimmed ? 0.48 : 1)
     }
 }

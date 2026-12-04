@@ -98,11 +98,10 @@ struct ColorFloodView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: FloodBoard.side)
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .flood) { width in
             puzzle(width)
         } details: {
             VStack(alignment: .leading, spacing: 15) {
-                Text("从左上角扩张，吞并整张棋盘").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "已用步数", value: "\(board.moves)")
                     GameStat(title: "剩余步数", value: "\(max(0, FloodBoard.moveLimit - board.moves))")
@@ -117,8 +116,6 @@ struct ColorFloodView: View {
                     Label("步数已用完，挑战失败。", systemImage: "flag.checkered")
                         .font(.headline).foregroundStyle(.orange)
                 } else {
-                    Text("选一种颜色，已占领区域会变色，并吞并相邻的同色格。")
-                        .font(.subheadline).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         ForEach(FloodTone.allCases, id: \.self) { tone in
                             Button { choose(tone) } label: {

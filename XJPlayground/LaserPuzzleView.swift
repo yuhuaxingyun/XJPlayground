@@ -75,11 +75,10 @@ struct LaserPuzzleView: View {
     private var level: LaserLevel { LaserLevel.all[levelIndex] }
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .laser) { width in
             board(width)
         } details: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("点击镜子改变光路").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "关卡", value: "\(levelIndex + 1) / \(LaserLevel.all.count)")
                     GameStat(title: "旋转", value: "\(turns)")
@@ -92,9 +91,6 @@ struct LaserPuzzleView: View {
                         loadLevel((levelIndex + 1) % LaserLevel.all.count)
                     }
                     .buttonStyle(.borderedProminent)
-                } else {
-                    Text("让橙色光线经过镜子，最终照到绿色目标。")
-                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Button("重玩本关", systemImage: "arrow.clockwise") { loadLevel(levelIndex) }
                     .buttonStyle(.bordered)

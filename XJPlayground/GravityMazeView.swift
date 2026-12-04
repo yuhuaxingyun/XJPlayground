@@ -47,11 +47,10 @@ struct GravityMazeView: View {
     private var level: MazeLevel { MazeLevel.all[levelIndex] }
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .maze) { width in
             board(width)
         } details: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("整颗球会滑到墙边").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "关卡", value: "\(levelIndex + 1) / \(MazeLevel.all.count)")
                     GameStat(title: "移动", value: "\(moves)")
@@ -64,9 +63,6 @@ struct GravityMazeView: View {
                         loadLevel((levelIndex + 1) % MazeLevel.all.count)
                     }
                     .buttonStyle(.borderedProminent)
-                } else {
-                    Text("先收集所有星星，再抵达绿色出口。")
-                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 directionControls
                 Button("重玩本关", systemImage: "arrow.clockwise") { loadLevel(levelIndex) }

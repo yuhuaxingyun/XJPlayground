@@ -1,5 +1,91 @@
 import SwiftUI
 
+enum GameVisualTheme {
+    case merge, memory, duel, maze, laser, code, flood, echo, island, snake, robot, dungeon, battle, council, blocks, match, sudoku
+
+    var accent: Color {
+        switch self {
+        case .merge: .orange
+        case .memory, .echo: .purple
+        case .duel, .flood, .island: .teal
+        case .maze, .dungeon: .indigo
+        case .battle: .orange
+        case .council: .cyan
+        case .blocks: .cyan
+        case .match: .pink
+        case .sudoku: .mint
+        case .laser: .yellow
+        case .code: .pink
+        case .snake: .mint
+        case .robot: .cyan
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .merge: "square.grid.3x3.fill"
+        case .memory: "square.on.square.fill"
+        case .duel: "xmark.circle.fill"
+        case .maze: "circle.hexagongrid.fill"
+        case .laser: "sun.max.fill"
+        case .code: "circle.grid.2x2.fill"
+        case .flood: "paintpalette.fill"
+        case .echo: "waveform"
+        case .island: "mountain.2.fill"
+        case .snake: "point.topleft.down.to.point.bottomright.curvepath"
+        case .robot: "cpu.fill"
+        case .dungeon: "door.left.hand.open"
+        case .battle: "shield.lefthalf.filled"
+        case .council: "sparkles.rectangle.stack.fill"
+        case .blocks: "square.grid.3x3.fill"
+        case .match: "sparkles"
+        case .sudoku: "number.square.fill"
+        }
+    }
+}
+
+/// A distinct visual environment behind each board, with no image downloads.
+struct GameWorldBackdrop: View {
+    let theme: GameVisualTheme
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.035, green: 0.07, blue: 0.13),
+                                        theme.accent.opacity(0.32),
+                                        Color(red: 0.04, green: 0.07, blue: 0.13)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Circle()
+                    .fill(theme.accent.opacity(0.22))
+                    .frame(width: geometry.size.width * 0.8)
+                    .blur(radius: 90)
+                    .position(x: geometry.size.width * 0.88, y: geometry.size.height * 0.2)
+                Circle()
+                    .strokeBorder(theme.accent.opacity(0.15), lineWidth: 1)
+                    .frame(width: geometry.size.width * 0.9)
+                    .position(x: geometry.size.width * 0.85, y: geometry.size.height * 0.18)
+                Image(systemName: theme.symbol)
+                    .font(.system(size: min(geometry.size.width * 0.52, 390)))
+                    .foregroundStyle(theme.accent.opacity(0.11))
+                    .rotationEffect(.degrees(-14))
+                    .position(x: geometry.size.width * 0.85, y: geometry.size.height * 0.18)
+                Canvas { context, size in
+                    for index in 0..<45 {
+                        let x = CGFloat((index * 71 + 29) % 101) / 101 * size.width
+                        let y = CGFloat((index * 43 + 17) % 97) / 97 * size.height
+                        let radius: CGFloat = index.isMultiple(of: 6) ? 2.4 : 1.2
+                        context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: radius, height: radius)),
+                                     with: .color(.white.opacity(index.isMultiple(of: 4) ? 0.36 : 0.16)))
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Shared sizing rules for compact phones, iPad, iPhone Duo, and resizable windows.
 /// GeometryReader measures the current safe-area container, never a physical screen.
 enum AdaptiveLayout {
@@ -44,13 +130,15 @@ struct AdaptivePageStyle: ViewModifier {
 }
 
 struct GameLayout<Board: View, Details: View>: View {
+    let theme: GameVisualTheme
     let boardFirstOnCompact: Bool
     let board: (CGFloat) -> Board
     let details: () -> Details
 
-    init(boardFirstOnCompact: Bool = false,
+    init(theme: GameVisualTheme, boardFirstOnCompact: Bool = true,
          @ViewBuilder board: @escaping (CGFloat) -> Board,
          @ViewBuilder details: @escaping () -> Details) {
+        self.theme = theme
         self.boardFirstOnCompact = boardFirstOnCompact
         self.board = board
         self.details = details
@@ -96,13 +184,7 @@ struct GameLayout<Board: View, Details: View>: View {
                 }
             }
         }
-        .background {
-            LinearGradient(colors: [Color(red: 0.08, green: 0.12, blue: 0.19),
-                                    Color(red: 0.13, green: 0.15, blue: 0.24),
-                                    Color(red: 0.07, green: 0.11, blue: 0.17)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
-        }
+        .background { GameWorldBackdrop(theme: theme) }
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
     }

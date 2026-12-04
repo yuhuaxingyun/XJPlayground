@@ -70,22 +70,28 @@ enum GameCatalog {
             recordKeys: ["jumpCleared", "jumpCurrentLevel"], destination: { AnyView(JumpIslandView()) }
         ),
         GameDefinition(
-            id: "meteor-dodge", title: "流星闪避", subtitle: "拖动飞船，躲开越来越快的流星", category: "动作",
+            id: "meteor-dodge", title: "流星闪避", subtitle: "全屏拖动，躲流星、连收星星", category: "动作",
             symbol: "paperplane.fill", tint: .cyan,
-            rules: "点击场地中的开始按钮，左右拖动飞船避开流星。每躲过一颗流星得一分；护盾耗尽时结束。可暂停和继续。",
+            rules: "全屏拖动飞船避开流星。接住星星可以连收加分，拾取护盾可增加一次机会，最多五层；碰到流星会失去护盾并中断连收。可暂停和继续。",
             recordKeys: ["bestDodgeScore"], destination: { AnyView(MeteorDodgeView()) }
         ),
         GameDefinition(
-            id: "lane-strike", title: "落点快打", subtitle: "抓准亮线，点击对应竖道", category: "动作",
+            id: "lane-strike", title: "落点快打", subtitle: "全屏触摸竖道，追求完美连击", category: "动作",
             symbol: "hand.tap.fill", tint: .pink,
-            rules: "目标从四条竖道落下。接近亮线时点击对应竖道，判定分为完美与命中，连击可增加得分。漏击或误点都会失去机会；可暂停和继续。",
+            rules: "目标从四条竖道落下。接近亮线时触摸屏幕对应竖道，完美命中与连击会加分，金色音符得分翻倍。漏击或误触都会失去机会；可暂停和继续。",
             recordKeys: ["bestStrikeScore"], destination: { AnyView(LaneStrikeView()) }
         ),
         GameDefinition(
-            id: "sky-runner", title: "云端跑酷", subtitle: "点击跳跃，越过不断出现的障碍", category: "动作",
+            id: "sky-runner", title: "云端跑酷", subtitle: "上滑跳跃、下滑穿过拱门", category: "动作",
             symbol: "figure.run", tint: .blue,
-            rules: "点击场地让角色起跳，落地后才能再跳。越过障碍得分；撞上障碍则本局结束。障碍会逐渐变快，可暂停和继续。",
+            rules: "全屏点击或上滑跳过矮路障，下滑穿过紫色拱门。越过障碍得分，撞上障碍则本局结束。速度逐渐加快，可暂停和继续。",
             recordKeys: ["bestRunnerScore"], destination: { AnyView(SkyRunnerView()) }
+        ),
+        GameDefinition(
+            id: "star-survivor", title: "星际突围", subtitle: "六波生存战 · 冲刺、拾取与升级", category: "动作",
+            symbol: "sparkles", tint: .cyan,
+            rules: "按住场地任意位置拖动控制飞船，炮塔会自动攻击最近敌人；右下角点冲刺，松手后也能沿上次移动方向冲刺，冲刺时短暂无敌。击败敌人拾取能量，每收集 8 枚回复 1 点生命。六波敌人逐渐增强，第 3 和第 6 波有首领；波次之间从三项升级中选择一项。撑过第 6 波并击败首领获胜。可暂停和继续。",
+            recordKeys: ["survivorBestScore", "survivorBestWave", "survivorWins"], destination: { AnyView(StarSurvivorView()) }
         ),
         GameDefinition(
             id: "snake", title: "贪吃蛇", subtitle: "三种模式，灵活转向，吃果加速", category: "动作",
@@ -116,6 +122,24 @@ enum GameCatalog {
             symbol: "sparkles.rectangle.stack.fill", tint: .cyan,
             rules: "选择六名原创角色之一，与三名电脑对手争夺云港、林脉和熔炉。每轮独占区域获得 2 声望；率先达到 20 声望获胜，第 12 轮结束时按声望决胜。每回合抽牌、使用能量打出最多 8 张牌，手牌需弃至 7 张。进度自动保存。",
             recordKeys: ["councilWins", "councilOriginalRunV1"], destination: { AnyView(CouncilGameView()) }
+        ),
+        GameDefinition(
+            id: "block-puzzle", title: "方块连消", subtitle: "放下三块，清行清列冲高分", category: "逻辑",
+            symbol: "square.grid.3x3.fill", tint: .cyan,
+            rules: "选择下方方块后点棋盘空位，或长按拖到棋盘。三块用完后会补齐新方块；填满整行或整列会同时消除并获得连消加分。当前三块都无法摆放时结束。本局进度自动保存。",
+            recordKeys: ["blockPuzzleBest", "blockPuzzleRunV1"], destination: { AnyView(BlockPuzzleView()) }
+        ),
+        GameDefinition(
+            id: "match-garden", title: "三消花园", subtitle: "交换花色，连续消除闯关", category: "逻辑",
+            symbol: "sparkles", tint: .pink,
+            rules: "点两颗相邻花色或在棋盘上滑动交换。三个相同花色连成一线即可消除，连续下落会增加得分。有限步数内达到目标分数进入下一关；无效交换不消耗步数。本局进度自动保存。",
+            recordKeys: ["matchGardenBest", "matchGardenRunV1"], destination: { AnyView(MatchGardenView()) }
+        ),
+        GameDefinition(
+            id: "daily-sudoku", title: "每日数独", subtitle: "每天一题，随时再开练习局", category: "逻辑",
+            symbol: "number.square.fill", tint: .mint,
+            rules: "在每行、每列和每个 3×3 宫填入 1 到 9，且不能重复。先点空格，再用数字键输入；笔记模式可以记录候选数字，擦除可清空输入。每天有一题固定谜题和三次提示，进度保存在本机，也可随时开始练习局。",
+            recordKeys: ["dailySudokuRunV1", "sudokuCompletedDays", "sudokuLastCompletedDay", "sudokuDailyStreak"], destination: { AnyView(DailySudokuView()) }
         )
     ]
 

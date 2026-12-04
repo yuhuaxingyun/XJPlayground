@@ -27,7 +27,7 @@ struct TicTacToeGameView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .duel) { width in
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(cells.indices, id: \.self) { index in
                     square(index, size: AdaptiveLayout.boardCellSize(width: width, columns: 3, gap: 8))
@@ -36,7 +36,6 @@ struct TicTacToeGameView: View {
             .frame(width: width)
         } details: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("你是 X，电脑是 O").font(.headline)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     GameStat(title: "你的胜场", value: "\(wins)")
                     GameStat(title: "电脑胜场", value: "\(losses)")
@@ -55,8 +54,6 @@ struct TicTacToeGameView: View {
                     .foregroundStyle(result == .player ? .teal : .primary)
                 Button("新游戏", systemImage: "arrow.clockwise") { showingReset = true }
                     .buttonStyle(.borderedProminent)
-                Text("先连成横、竖或斜向三个棋子即可获胜。")
-                    .font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("井字对战")
@@ -80,7 +77,18 @@ struct TicTacToeGameView: View {
                 .font(.system(size: size * 0.52, weight: .bold, design: .rounded))
                 .foregroundStyle(cells[index] == .x ? Color.teal : Color.orange)
                 .frame(width: size, height: size)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                .background {
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(LinearGradient(colors: [Color(red: 0.15, green: 0.24, blue: 0.29),
+                                                      Color(red: 0.08, green: 0.14, blue: 0.20)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(cells[index] == .x ? Color.teal : cells[index] == .o ? Color.orange : .white.opacity(0.24),
+                                      lineWidth: cells[index] == nil ? 1 : 2)
+                }
+                .shadow(color: cells[index] == .x ? .teal.opacity(0.35) : .black.opacity(0.25), radius: 6, y: 4)
         }
         .buttonStyle(.plain)
         .disabled(cells[index] != nil || result != .playing || isComputerThinking)
@@ -123,8 +131,27 @@ struct TicTacToeGameView: View {
                 if winner(in: trial) == mark { return index }
             }
         }
-        if cells[4] == nil { return 4 }
-        return [0, 2, 6, 8, 1, 3, 5, 7].first { cells[$0] == nil }
+        if let fork = forkMoves(for: .o, in: cells).first { return fork }
+        let safeMoves = available.filter { index in
+            var trial = cells
+            trial[index] = .o
+            return forkMoves(for: .x, in: trial).isEmpty
+        }
+        let choices = safeMoves.isEmpty ? available : safeMoves
+        return [4, 0, 2, 6, 8, 1, 3, 5, 7].first { choices.contains($0) }
+    }
+
+    private func forkMoves(for mark: Mark, in board: [Mark?]) -> [Int] {
+        board.indices.filter { board[$0] == nil }.filter { index in
+            var trial = board
+            trial[index] = mark
+            let threats = trial.indices.filter { trial[$0] == nil }.filter { next in
+                var finish = trial
+                finish[next] = mark
+                return winner(in: finish) == mark
+            }
+            return threats.count >= 2
+        }
     }
 
     private func minimax(_ board: [Mark?], turn: Mark, depth: Int) -> Int {

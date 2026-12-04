@@ -31,7 +31,7 @@ struct MemoryGameView: View {
     }
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .memory) { width in
             LazyVGrid(columns: columns, spacing: 8) {
                 ForEach(cards.indices, id: \.self) { index in
                     card(index, size: AdaptiveLayout.boardCellSize(width: width, columns: 4, gap: 8))
@@ -40,7 +40,6 @@ struct MemoryGameView: View {
             .frame(width: width)
         } details: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("翻开卡片，找出相同图案").font(.headline)
                 Picker("难度", selection: $pairCount) {
                     Text("入门 · 4 对").tag(4)
                     Text("标准 · 8 对").tag(8)
@@ -58,8 +57,6 @@ struct MemoryGameView: View {
                 }
                 Button("新游戏", systemImage: "arrow.clockwise") { showingReset = true }
                     .buttonStyle(.borderedProminent)
-                Text("每翻开两张卡片算一步。努力刷新最佳记录。")
-                    .font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("翻牌记忆")
@@ -72,12 +69,25 @@ struct MemoryGameView: View {
     private func card(_ index: Int, size: CGFloat) -> some View {
         let isVisible = cards[index].isMatched || faceUp.contains(index)
         return Button { reveal(index) } label: {
-            Image(systemName: isVisible ? cards[index].symbol : "questionmark")
-                .font(.system(size: size * 0.33, weight: .bold))
-                .foregroundStyle(isVisible ? Color.white : Color.purple)
-                .frame(width: size, height: size)
-                .background(isVisible ? Color.purple : Color.purple.opacity(0.15), in: RoundedRectangle(cornerRadius: 14))
-                .opacity(cards[index].isMatched ? 0.5 : 1)
+            ZStack {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(LinearGradient(colors: isVisible ? [.purple, .indigo] : [Color(red: 0.22, green: 0.15, blue: 0.39), .purple.opacity(0.8)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(.white.opacity(0.5), lineWidth: 1.5)
+                    .padding(5)
+                if !isVisible {
+                    Circle().strokeBorder(.white.opacity(0.32), lineWidth: 1)
+                        .frame(width: size * 0.6, height: size * 0.6)
+                }
+                Image(systemName: isVisible ? cards[index].symbol : "sparkles")
+                    .font(.system(size: size * 0.33, weight: .bold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .white.opacity(0.6), radius: isVisible ? 8 : 2)
+            }
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(0.25), radius: 5, y: 4)
+            .opacity(cards[index].isMatched ? 0.5 : 1)
         }
         .buttonStyle(.plain)
         .disabled(cards[index].isMatched || isResolving || faceUp.contains(index))

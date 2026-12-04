@@ -30,11 +30,10 @@ struct ReverseEchoView: View {
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
 
     var body: some View {
-        GameLayout { width in
+        GameLayout(theme: .echo) { width in
             board(width)
         } details: {
             VStack(alignment: .leading, spacing: 15) {
-                Text("看顺序，倒着按回来").font(.headline)
                 HStack(spacing: 10) {
                     GameStat(title: "当前回合", value: "\(round)")
                     GameStat(title: "最佳回合", value: bestRound == 0 ? "—" : "\(bestRound)")
